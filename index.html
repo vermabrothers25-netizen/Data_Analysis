@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stanza Bedding — Amazon Ads Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+:root {
+  --bg:#0f1117; --card:#1a1d27; --card2:#20243a;
+  --accent:#6c63ff; --green:#00d97e; --red:#e63757;
+  --yellow:#f6c90e; --text:#e2e8f0; --muted:#8892a4;
+  --border:#2d3249; --purple:#c084fc; --orange:#fb923c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+
+/* ─── UPLOAD SCREEN ─────────────────────────────────────── */
+#upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px}
+.upload-logo{font-size:1.6rem;font-weight:800;margin-bottom:8px;letter-spacing:.5px}
+.upload-logo span{color:var(--accent)}
+.upload-subtitle{color:var(--muted);font-size:.9rem;margin-bottom:40px;text-align:center}
+
+.drop-zone{width:100%;max-width:680px;border:2px dashed var(--border);border-radius:20px;
+  padding:52px 32px;text-align:center;cursor:pointer;transition:all .25s;background:var(--card);
+  position:relative}
+.drop-zone.over{border-color:var(--accent);background:rgba(108,99,255,.07)}
+.drop-zone-icon{font-size:3rem;margin-bottom:16px}
+.drop-zone h2{font-size:1.1rem;margin-bottom:8px}
+.drop-zone p{color:var(--muted);font-size:.85rem;margin-bottom:20px}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 28px;border-radius:10px;
+  font-weight:700;font-size:.88rem;cursor:pointer;border:none;transition:all .2s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#5850d8;transform:translateY(-1px)}
+.btn-primary:disabled{background:#2d3249;color:var(--muted);cursor:not-allowed;transform:none}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--border)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+
+.file-list{width:100%;max-width:680px;margin-top:24px;display:grid;gap:10px}
+.file-item{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:.83rem}
+.file-item .fi-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;
+  justify-content:center;font-size:1rem;flex-shrink:0}
+.file-item.detected .fi-icon{background:rgba(0,217,126,.15)}
+.file-item.waiting .fi-icon{background:rgba(44,47,75,.8)}
+.file-item .fi-name{font-weight:600;flex:1}
+.file-item .fi-type{font-size:.72rem;color:var(--muted);margin-top:2px}
+.file-item .fi-badge{padding:2px 10px;border-radius:20px;font-size:.7rem;font-weight:700}
+.badge-ok{background:rgba(0,217,126,.15);color:var(--green)}
+.badge-wait{background:rgba(44,47,75,1);color:var(--muted)}
+.badge-err{background:rgba(230,55,87,.15);color:var(--red)}
+
+.upload-actions{display:flex;gap:12px;margin-top:24px;align-items:center}
+.upload-hint{color:var(--muted);font-size:.75rem;text-align:center;margin-top:12px;max-width:480px}
+
+/* ─── DASHBOARD SCREEN ──────────────────────────────────── */
+#dash-screen{display:none}
+
+.topbar{background:linear-gradient(135deg,#1a1d27 0%,#20243a 100%);
+  border-bottom:1px solid var(--border);padding:16px 28px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  position:sticky;top:0;z-index:100}
+.topbar-left h1{font-size:1.2rem;font-weight:800}
+.topbar-left h1 span{color:var(--accent)}
+.topbar-left p{font-size:.75rem;color:var(--muted);margin-top:2px}
+.topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:var(--accent);color:#fff;border-radius:20px;padding:3px 12px;font-size:.72rem;font-weight:700}
+.pill.green{background:rgba(0,217,126,.2);color:var(--green);border:1px solid var(--green)}
+
+.main{padding:24px 28px;max-width:1680px;margin:0 auto}
+.section-label{font-size:.68rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;
+  color:var(--accent);margin:28px 0 12px}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0}
+.kpi.green::before{background:var(--green)} .kpi.blue::before{background:var(--accent)}
+.kpi.yellow::before{background:var(--yellow)} .kpi.red::before{background:var(--red)}
+.kpi.purple::before{background:var(--purple)} .kpi.orange::before{background:var(--orange)}
+.kpi-label{font-size:.68rem;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.kpi-value{font-size:1.65rem;font-weight:800;margin:6px 0 2px;line-height:1}
+.kpi-sub{font-size:.72rem;color:var(--muted)}
+.kpi.green .kpi-value{color:var(--green)} .kpi.blue .kpi-value{color:var(--accent)}
+.kpi.yellow .kpi-value{color:var(--yellow)} .kpi.red .kpi-value{color:var(--red)}
+.kpi.purple .kpi-value{color:var(--purple)} .kpi.orange .kpi-value{color:var(--orange)}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.g12{display:grid;grid-template-columns:1.65fr 1fr;gap:16px}
+.g21{display:grid;grid-template-columns:1fr 1.65fr;gap:16px}
+@media(max-width:1050px){.g2,.g3,.g12,.g21{grid-template-columns:1fr}}
+
+/* CHART CARD */
+.cc{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.cc.full{grid-column:1/-1}
+.cc-title{font-size:.85rem;font-weight:700;margin-bottom:2px}
+.cc-sub{font-size:.72rem;color:var(--muted);margin-bottom:14px}
+.ch{position:relative}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.tbl th{color:var(--muted);font-weight:700;text-align:left;padding:8px 10px;
+  border-bottom:1px solid var(--border);font-size:.68rem;text-transform:uppercase;letter-spacing:.5px}
+.tbl td{padding:9px 10px;border-bottom:1px solid #1e2235;vertical-align:middle}
+.tbl tr:hover td{background:rgba(108,99,255,.06)}
+.rb{display:inline-block;padding:2px 8px;border-radius:20px;font-weight:700;font-size:.7rem}
+.rb-ex{background:rgba(0,217,126,.15);color:var(--green)}
+.rb-gd{background:rgba(108,99,255,.15);color:var(--accent)}
+.rb-pr{background:rgba(246,201,14,.15);color:var(--yellow)}
+.rb-no{background:rgba(230,55,87,.15);color:var(--red)}
+.mini-bar{height:5px;border-radius:3px;background:var(--border);margin-top:4px}
+.mini-fill{height:100%;border-radius:3px}
+
+/* PROGRESS */
+.prog-row{margin-bottom:13px}
+.prog-label{display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:4px}
+.prog-bar{height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px}
+
+/* ALERTS */
+.alert{border-radius:10px;padding:11px 14px;margin-bottom:9px;font-size:.78rem;line-height:1.6}
+.alert.warn{background:rgba(246,201,14,.09);border-left:3px solid var(--yellow)}
+.alert.danger{background:rgba(230,55,87,.09);border-left:3px solid var(--red)}
+.alert.ok{background:rgba(0,217,126,.09);border-left:3px solid var(--green)}
+.alert strong{display:block;margin-bottom:1px}
+
+/* GEM CARDS */
+.gem{background:var(--card);border-radius:14px;padding:20px;border:1px solid var(--border)}
+
+/* TABS */
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:5px 15px;border-radius:20px;font-size:.73rem;font-weight:700;cursor:pointer;
+  border:1px solid var(--border);color:var(--muted);background:transparent;transition:all .2s}
+.tab.active,.tab:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.footer{text-align:center;color:var(--muted);font-size:.7rem;padding:20px;border-top:1px solid var(--border);margin-top:20px}
+
+/* LOADING */
+#loading{display:none;position:fixed;inset:0;background:rgba(15,17,23,.92);z-index:200;
+  align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.spinner{width:48px;height:48px;border:4px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div style="color:var(--muted);font-size:.88rem">Analysing your data…</div>
+</div>
+
+<!-- ═══════════════ UPLOAD SCREEN ═══════════════ -->
+<div id="upload-screen">
+  <div class="upload-logo">Stanza Bedding &mdash; <span>Ads Dashboard</span></div>
+  <div class="upload-subtitle">Upload your Amazon Advertising CSV exports to generate your dashboard instantly.<br>No account needed. Everything runs in your browser.</div>
+
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" multiple accept=".csv">
+    <div class="drop-zone-icon">📂</div>
+    <h2>Drag &amp; Drop CSV Files Here</h2>
+    <p>Or click to browse. Upload 1–5 files at once.</p>
+    <div class="btn btn-primary" style="pointer-events:none">Browse Files</div>
+  </div>
+
+  <div class="file-list" id="fileList">
+    <div class="file-item waiting" data-key="campaign">
+      <div class="fi-icon">📊</div>
+      <div><div class="fi-name">Campaign Report</div><div class="fi-type">Contains: Campaign name, Spend, Sales, ROAS, Purchases</div></div>
+      <span class="fi-badge badge-wait">Waiting</span>
+    </div>
+    <div class="file-item waiting" data-key="search_term">
+      <div class="fi-icon">🔍</div>
+      <div><div class="fi-name">Search Term Report</div><div class="fi-type">Contains: Search term, Spend, Sales, Purchases</div></div>
+      <span class="fi-badge badge-wait">Waiting</span>
+    </div>
+    <div class="file-item waiting" data-key="advertised">
+      <div class="fi-icon">📦</div>
+      <div><div class="fi-name">Advertised Product Report</div><div class="fi-type">Contains: Advertised product ID, SKU, Spend, Sales</div></div>
+      <span class="fi-badge badge-wait">Waiting</span>
+    </div>
+    <div class="file-item waiting" data-key="converted">
+      <div class="fi-icon">✅</div>
+      <div><div class="fi-name">Converted Product Report</div><div class="fi-type">Contains: Converted product ID, Date range, Sales</div></div>
+      <span class="fi-badge badge-wait">Waiting</span>
+    </div>
+  </div>
+
+  <div class="upload-hint">
+    You can upload just the Campaign report to get a basic dashboard. More files = more insights.<br>
+    <strong style="color:var(--text)">Files never leave your browser — 100% private.</strong>
+  </div>
+
+  <div class="upload-actions">
+    <button class="btn btn-primary" id="generateBtn" disabled onclick="generateDashboard()">Generate Dashboard</button>
+    <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">Add More Files</button>
+  </div>
+</div>
+
+<!-- ═══════════════ DASHBOARD SCREEN ═══════════════ -->
+<div id="dash-screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h1>Stanza Bedding &mdash; <span>Amazon Ads Dashboard</span></h1>
+      <p id="dash-meta">Loading…</p>
+    </div>
+    <div class="topbar-right">
+      <span class="pill">Sponsored Products</span>
+      <span class="pill green">🟢 Live Analysis</span>
+      <button class="btn btn-outline" style="font-size:.78rem;padding:7px 16px" onclick="resetUpload()">⬆ Upload New Data</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="section-label">Account Overview</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="section-label">Campaign Performance</div>
+    <div class="g12">
+      <div class="cc">
+        <div class="cc-title">Spend vs Sales by Campaign</div>
+        <div class="cc-sub">Click legend to toggle. Hover bars for details.</div>
+        <div class="ch" style="height:320px"><canvas id="campBar"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">ROAS by Campaign</div>
+        <div class="cc-sub">Green ≥5x · Blue 3–5x · Yellow 1–3x · Red = 0</div>
+        <div class="ch" style="height:320px"><canvas id="roasBar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section-label">Campaign Detail</div>
+    <div class="cc">
+      <div id="campTableWrap"></div>
+    </div>
+
+    <div id="timeline-section" style="display:none">
+      <div class="section-label">Sales Timeline</div>
+      <div class="cc full">
+        <div class="cc-title">Revenue Over Time</div>
+        <div class="cc-sub">Ad-attributed sales per day from converted product report.</div>
+        <div class="ch" style="height:230px"><canvas id="timeline"></canvas></div>
+      </div>
+    </div>
+
+    <div id="keyword-section" style="display:none">
+      <div class="section-label">Keyword Intelligence</div>
+      <div class="g2">
+        <div class="cc">
+          <div class="cc-title">Top Converting Search Terms</div>
+          <div class="cc-sub">Revenue earned per keyword — bid these up.</div>
+          <div class="ch" style="height:380px"><canvas id="topTerms"></canvas></div>
+        </div>
+        <div class="cc">
+          <div class="cc-title">Top Wasted Search Terms</div>
+          <div class="cc-sub">Spend with zero sales — add as negative keywords.</div>
+          <div class="ch" style="height:380px"><canvas id="wastedTerms"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="asin-section" style="display:none">
+      <div class="section-label">Product (ASIN) Performance</div>
+      <div class="g2">
+        <div class="cc">
+          <div class="cc-title">Top Converting ASINs</div>
+          <div class="cc-sub">Ad spend vs attributed sales per product</div>
+          <div class="ch" style="height:360px"><canvas id="topAsins"></canvas></div>
+        </div>
+        <div class="cc">
+          <div class="cc-title">Top Wasted ASINs — $0 Sales</div>
+          <div class="cc-sub">Products consuming budget with no conversions</div>
+          <div class="ch" style="height:360px"><canvas id="wastedAsins"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Spend Efficiency</div>
+    <div class="g3">
+      <div class="cc">
+        <div class="cc-title">Spend Efficiency</div>
+        <div class="cc-sub">Converting vs wasted budget</div>
+        <div class="ch" style="height:230px"><canvas id="effDonut"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">Budget Allocation</div>
+        <div class="cc-sub">Spend share per campaign</div>
+        <div class="ch" style="height:230px"><canvas id="budgetDonut"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">Sales Attribution</div>
+        <div class="cc-sub">Revenue share per campaign</div>
+        <div class="ch" style="height:230px"><canvas id="salesDonut"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section-label">ROAS vs Target (4x)</div>
+    <div class="g2">
+      <div class="cc">
+        <div class="cc-title">Campaign ROAS Progress</div>
+        <div class="cc-sub">Target ROAS: 4x minimum for profitable bedding ads</div>
+        <div id="roasProgress"></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">Action Required</div>
+        <div class="cc-sub">Auto-generated from your data</div>
+        <div id="actionAlerts"></div>
+      </div>
+    </div>
+
+    <div id="gems-section" style="display:none">
+      <div class="section-label">Hidden Gems &amp; Opportunities</div>
+      <div class="g3" id="gemsGrid"></div>
+    </div>
+  </div>
+
+  <div class="footer">Stanza Bedding &bull; Amazon Sponsored Products &bull; Built by Claude Code &bull; Data processed locally in your browser</div>
+</div>
+
+<script>
+Chart.register(ChartDataLabels);
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const files = { campaign: null, search_term: null, advertised: null, converted: null };
+const charts = {};
+
+// ─── FILE DETECTION ───────────────────────────────────────────────────────────
+function detectFileType(headers) {
+  const h = headers.map(x => (x||'').toLowerCase());
+  if (h.includes('search term'))                                     return 'search_term';
+  if (h.includes('converted product id'))                            return 'converted';
+  if (h.includes('advertised product id') || h.includes('advertised product sku')) return 'advertised';
+  if (h.includes('bidding strategy') || (h.includes('campaign name') && h.includes('impressions') && !h.includes('search term'))) return 'campaign';
+  return null;
+}
+
+// ─── DROP ZONE ────────────────────────────────────────────────────────────────
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); handleFiles(e.dataTransfer.files); });
+document.getElementById('fileInput').addEventListener('change', e => handleFiles(e.target.files));
+
+function handleFiles(fileList) {
+  Array.from(fileList).forEach(file => {
+    Papa.parse(file, {
+      header: true, skipEmptyLines: true, preview: 3,
+      complete(res) {
+        const type = detectFileType(res.meta.fields || []);
+        if (!type) { alert(`Could not detect type for: ${file.name}\nMake sure it's an Amazon Advertising CSV.`); return; }
+        // re-parse full file
+        Papa.parse(file, {
+          header: true, skipEmptyLines: true,
+          complete(full) {
+            files[type] = full.data;
+            updateFileUI(type, file.name, full.data.length);
+            checkReady();
+          }
+        });
+      }
+    });
+  });
+}
+
+function updateFileUI(type, filename, rows) {
+  const item = document.querySelector(`[data-key="${type}"]`);
+  if (!item) return;
+  item.classList.remove('waiting'); item.classList.add('detected');
+  item.querySelector('.fi-icon').textContent = '✅';
+  item.querySelector('.fi-name').textContent = filename;
+  item.querySelector('.fi-type').textContent = `${rows} rows detected`;
+  item.querySelector('.fi-badge').textContent = 'Ready';
+  item.querySelector('.fi-badge').className = 'fi-badge badge-ok';
+}
+
+function checkReady() {
+  const ready = Object.values(files).some(v => v !== null);
+  document.getElementById('generateBtn').disabled = !ready;
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const sf = v => { try { return parseFloat((v||'0').toString().replace(/[$,%]/g,'').trim()) || 0; } catch { return 0; } };
+const pct = (a,b) => b ? (a/b*100).toFixed(1)+'%' : '0%';
+const usd = v => '$' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const PALETTE = ['#6c63ff','#00d97e','#f6c90e','#2dd4bf','#fb923c','#e63757','#c084fc','#60a5fa','#f472b6','#a3e635','#f59e0b','#10b981'];
+const isDiffuser = r => (r['Campaign name']||'').toUpperCase().includes('DIFFUSER');
+const SHORT = {
+  '6 PC 800TC 18 UPTO Campaign - 12/15/2025 01:31:00.626': '6PC Sheet Set',
+  'DUVET 3PC PINCHPLEATED Campaign - 12/15/2025 01:47:23.121': '3PC Duvet',
+  '4 PIECE SHEET Campaign - 11/22/2025 02:59:32.582': '4PC Sheet',
+  '6 PIECE SHEET SET': 'WT 6PC Sheet',
+  '3 PIECE PINCH DUVET SET': '3PC Pinch Duvet',
+  'WT 4PIECEC SHEET SET': 'WT 4PC Sheet',
+  '3 PIECE SOLID DUVET SET': '3PC Solid Duvet',
+  'Campaign - 1/10/2026 00:39:41.023': 'Reversible 5PC',
+  'WT 6PIECE': 'WT 6PC (old)', 'WT 4PIECE': 'WT 4PC (old)',
+  '5 PIECE PINCH DUVET SET': '5PC Pinch Duvet',
+  '1000TC Campaign - 1/3/2026 02:47:08.288': '1000TC',
+  '1 PIECE PLAIN DUVET Campaign - 1/3/2026 03:01:57.778': '1PC Plain Duvet',
+  'Campaign - 1/10/2026 00:43:57.310': 'Unknown Camp.',
+};
+function shortName(n) { return SHORT[n] || n.replace(/ Campaign.*$/, '').substring(0,28); }
+
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+const DEF = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: {
+    legend: { labels: { color:'#8892a4', font:{size:11} } },
+    datalabels: { display: false },
+    tooltip: { backgroundColor:'#1a1d27', borderColor:'#2d3249', borderWidth:1,
+      titleColor:'#e2e8f0', bodyColor:'#8892a4', padding:10 }
+  },
+  scales: {
+    x: { ticks:{color:'#8892a4',font:{size:10}}, grid:{color:'#1e2235'} },
+    y: { ticks:{color:'#8892a4',font:{size:10}}, grid:{color:'#1e2235'} }
+  }
+};
+
+// ─── MAIN GENERATE ────────────────────────────────────────────────────────────
+function generateDashboard() {
+  document.getElementById('loading').style.display = 'flex';
+  setTimeout(() => { try { _generate(); } catch(e) { console.error(e); alert('Error: '+e.message); } finally { document.getElementById('loading').style.display = 'none'; } }, 50);
+}
+
+function _generate() {
+  // ── 1. CAMPAIGNS ────────────────────────────────────────────────────────────
+  const campData = (files.campaign || []).filter(r => !isDiffuser(r));
+  let totSpend=0, totSales=0, totPurch=0, totClicks=0, totImpr=0;
+  const campaigns = campData.map(r => {
+    const spend = sf(r['Total cost']), sales = sf(r['Sales']),
+          purch = sf(r['Purchases']), impr = sf(r['Impressions']),
+          clk = sf(r['Clicks']), roas = sf(r['ROAS']), ctr = sf(r['CTR']);
+    totSpend += spend; totSales += sales; totPurch += purch; totClicks += clk; totImpr += impr;
+    return { name: shortName(r['Campaign name']||''), full: r['Campaign name']||'',
+             spend, sales, purch, impr, clk, roas, ctr };
+  }).sort((a,b) => b.sales - a.sales);
+
+  const overallRoas = totSpend ? totSales/totSpend : 0;
+  const avgCpc = totClicks ? totSpend/totClicks : 0;
+  const convRate = totClicks ? totPurch/totClicks*100 : 0;
+
+  // ── 2. SEARCH TERMS ────────────────────────────────────────────────────────
+  let stConvSpend = 0, stTotalSpend = 0;
+  const termMap = {};
+  (files.search_term || []).filter(r => !isDiffuser(r)).forEach(r => {
+    const t = (r['Search term']||'').trim(); if (!t) return;
+    if (!termMap[t]) termMap[t] = {spend:0,sales:0,purch:0,clicks:0};
+    termMap[t].spend += sf(r['Total cost']); termMap[t].sales += sf(r['Sales']);
+    termMap[t].purch += sf(r['Purchases']); termMap[t].clicks += sf(r['Clicks']);
+  });
+  Object.values(termMap).forEach(d => {
+    stTotalSpend += d.spend;
+    if (d.purch > 0) stConvSpend += d.spend;
+  });
+  const wastedSpend = totSpend - stConvSpend;
+  const convTerms   = Object.entries(termMap).filter(([,d])=>d.purch>0).sort((a,b)=>b[1].sales-a[1].sales).slice(0,12);
+  const wastTerms   = Object.entries(termMap).filter(([,d])=>d.purch===0&&d.clicks>=2).sort((a,b)=>b[1].spend-a[1].spend).slice(0,12);
+
+  // ── 3. ADVERTISED PRODUCTS ─────────────────────────────────────────────────
+  const asinMap = {};
+  (files.advertised || []).filter(r => !isDiffuser(r)).forEach(r => {
+    const id = r['Advertised product ID']||''; if (!id) return;
+    if (!asinMap[id]) asinMap[id] = {spend:0,sales:0,purch:0,clicks:0,impr:0,sku:''};
+    asinMap[id].spend += sf(r['Total cost']); asinMap[id].sales += sf(r['Sales']);
+    asinMap[id].purch += sf(r['Purchases']); asinMap[id].clicks += sf(r['Clicks']);
+    asinMap[id].impr  += sf(r['Impressions']);
+    if (!asinMap[id].sku) asinMap[id].sku = r['Advertised product SKU']||id;
+  });
+  const convAsins  = Object.entries(asinMap).filter(([,d])=>d.purch>0).sort((a,b)=>b[1].sales-a[1].sales).slice(0,10);
+  const wastAsins  = Object.entries(asinMap).filter(([,d])=>d.purch===0&&d.spend>2).sort((a,b)=>b[1].spend-a[1].spend).slice(0,10);
+  const zeroImprCount = Object.values(asinMap).filter(d=>d.impr===0).length;
+
+  // ── 4. TIMELINE ───────────────────────────────────────────────────────────
+  const tlMap = {};
+  (files.converted || []).filter(r => !isDiffuser(r)).forEach(r => {
+    const dr = r['Date range']||'', salesV = sf(r['Sales']);
+    const parts = dr.split(' - ').map(s=>s.trim());
+    parts.forEach(p => {
+      try {
+        const dt = new Date(p);
+        if (isNaN(dt)) return;
+        const key = dt.toISOString().slice(0,10);
+        tlMap[key] = (tlMap[key]||0) + salesV/parts.length;
+      } catch {}
+    });
+  });
+  const tlKeys = Object.keys(tlMap).sort();
+  const tlVals = tlKeys.map(k => +tlMap[k].toFixed(2));
+
+  // ── 5. HIDDEN GEMS ────────────────────────────────────────────────────────
+  const gems = [];
+  convAsins.forEach(([id,d]) => {
+    const roas = d.spend ? d.sales/d.spend : 0;
+    if (roas >= 100 && d.spend < 5) gems.push({type:'gem', asin:id, sku:d.sku, sales:d.sales, spend:d.spend, roas});
+  });
+  const topConvTerm = convTerms[0];
+  if (topConvTerm) {
+    const [t,d] = topConvTerm;
+    gems.push({type:'term', term:t, sales:d.sales, spend:d.spend, roas: d.spend?d.sales/d.spend:0});
+  }
+  if (zeroImprCount > 0) gems.push({type:'invisible', count: zeroImprCount});
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────────────────────────────────────
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('dash-screen').style.display = 'block';
+
+  // meta line
+  const dates = campData.map(r=>r['Date range']||'').filter(Boolean);
+  document.getElementById('dash-meta').textContent =
+    (dates.length ? dates[0] : 'Date range unknown') +
+    ' · Sponsored Products · United States · Generated ' + new Date().toLocaleDateString();
+
+  // ── KPI CARDS ─────────────────────────────────────────────────────────────
+  document.getElementById('kpiGrid').innerHTML = [
+    {cls:'green', label:'Total Sales',       val: usd(totSales),         sub:'Ad-attributed revenue'},
+    {cls:'blue',  label:'Total Spend',        val: usd(totSpend),         sub:'Excl. diffuser campaign'},
+    {cls:'yellow',label:'Overall ROAS',       val: overallRoas.toFixed(2)+'x', sub:'Target > 4x'},
+    {cls:'green', label:'Purchases',          val: totPurch.toFixed(0),   sub:'Total conversions'},
+    {cls:'purple',label:'Avg CPC',            val: usd(avgCpc),           sub:'Cost per click'},
+    {cls:'blue',  label:'Conv. Rate',         val: convRate.toFixed(1)+'%',sub:'Clicks → purchase'},
+    {cls:'red',   label:'Est. Wasted Spend',  val: usd(Math.max(0,wastedSpend)), sub:'Non-converting terms'},
+    {cls:'orange',label:'Impressions',        val: (totImpr/1000).toFixed(1)+'K', sub:'All campaigns'},
+  ].map(k=>`<div class="kpi ${k.cls}"><div class="kpi-label">${k.label}</div><div class="kpi-value">${k.val}</div><div class="kpi-sub">${k.sub}</div></div>`).join('');
+
+  // ── CAMPAIGN BAR ──────────────────────────────────────────────────────────
+  destroyChart('campBar');
+  charts.campBar = new Chart(document.getElementById('campBar'), {
+    type:'bar',
+    data:{ labels: campaigns.map(c=>c.name),
+      datasets:[
+        {label:'Ad Spend ($)', data: campaigns.map(c=>c.spend), backgroundColor:'rgba(108,99,255,.75)', borderRadius:4},
+        {label:'Sales ($)',    data: campaigns.map(c=>c.sales), backgroundColor:'rgba(0,217,126,.75)',  borderRadius:4}
+      ]},
+    options:{...DEF, plugins:{...DEF.plugins,
+      legend:{display:true,position:'top',labels:{color:'#8892a4',font:{size:11}}},
+      tooltip:{...DEF.plugins.tooltip, callbacks:{label:ctx=>` ${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}`}}},
+      scales:{x:{...DEF.scales.x,ticks:{color:'#8892a4',font:{size:9},maxRotation:30}},
+              y:{...DEF.scales.y,ticks:{color:'#8892a4',callback:v=>'$'+v}}}}
+  });
+
+  // ── ROAS BAR ──────────────────────────────────────────────────────────────
+  destroyChart('roasBar');
+  const roasColors = campaigns.map(c=>c.roas>=5?'#00d97e':c.roas>=3?'#6c63ff':c.roas>0?'#f6c90e':'#e63757');
+  charts.roasBar = new Chart(document.getElementById('roasBar'), {
+    type:'bar', indexAxis:'y',
+    data:{ labels: campaigns.map(c=>c.name),
+      datasets:[{label:'ROAS', data:campaigns.map(c=>c.roas),
+        backgroundColor:roasColors.map(c=>c+'bb'), borderColor:roasColors, borderWidth:1.5, borderRadius:4}]},
+    options:{...DEF,
+      plugins:{...DEF.plugins,
+        datalabels:{display:true,anchor:'end',align:'right',color:'#e2e8f0',font:{size:10,weight:'bold'},formatter:v=>v.toFixed(2)+'x'}},
+      scales:{x:{...DEF.scales.x,ticks:{color:'#8892a4',callback:v=>v+'x'},
+                  max: Math.max(...campaigns.map(c=>c.roas))+4},
+              y:{...DEF.scales.y,ticks:{color:'#8892a4',font:{size:10}}}}}
+  });
+
+  // ── CAMPAIGN TABLE ────────────────────────────────────────────────────────
+  const maxSp = Math.max(...campaigns.map(c=>c.spend),1);
+  document.getElementById('campTableWrap').innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>Campaign</th><th>Spend</th><th>Sales</th><th>Purchases</th><th>ROAS</th><th>CTR</th><th>Spend Share</th></tr></thead>
+      <tbody>
+        ${campaigns.map(c=>`<tr>
+          <td style="font-weight:600">${c.name}</td>
+          <td>${usd(c.spend)}</td>
+          <td style="color:${c.sales>0?'#00d97e':'#8892a4'}">${usd(c.sales)}</td>
+          <td>${c.purch.toFixed(0)}</td>
+          <td><span class="rb ${c.roas>=5?'rb-ex':c.roas>=3?'rb-gd':c.roas>0?'rb-pr':'rb-no'}">${c.roas.toFixed(2)}x</span></td>
+          <td>${c.ctr.toFixed(3)}%</td>
+          <td><div style="font-size:.7rem;color:var(--muted)">${(c.spend/totSpend*100).toFixed(1)}%</div>
+              <div class="mini-bar"><div class="mini-fill" style="width:${(c.spend/maxSp*100).toFixed(0)}%;background:${c.roas>=3?'#00d97e':'#e63757'}"></div></div></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  // ── TIMELINE ─────────────────────────────────────────────────────────────
+  if (files.converted && tlKeys.length > 0) {
+    document.getElementById('timeline-section').style.display = 'block';
+    destroyChart('timeline');
+    charts.timeline = new Chart(document.getElementById('timeline'), {
+      type:'line',
+      data:{labels:tlKeys, datasets:[{label:'Sales ($)', data:tlVals,
+        borderColor:'#00d97e', backgroundColor:'rgba(0,217,126,.1)', fill:true,
+        tension:.4, pointRadius:5, pointBackgroundColor:'#00d97e', pointHoverRadius:7}]},
+      options:{...DEF, plugins:{...DEF.plugins,
+        tooltip:{...DEF.plugins.tooltip,callbacks:{label:ctx=>' Sales: $'+ctx.parsed.y.toFixed(2)}}},
+        scales:{x:{...DEF.scales.x,ticks:{color:'#8892a4',font:{size:9},maxRotation:45}},
+                y:{...DEF.scales.y,ticks:{color:'#8892a4',callback:v=>'$'+v}}}}
+    });
+  }
+
+  // ── SEARCH TERMS ─────────────────────────────────────────────────────────
+  if (files.search_term) {
+    document.getElementById('keyword-section').style.display = 'block';
+    destroyChart('topTerms'); destroyChart('wastedTerms');
+    charts.topTerms = new Chart(document.getElementById('topTerms'), {
+      type:'bar', indexAxis:'y',
+      data:{labels:convTerms.map(([t])=>t.substring(0,38)),
+        datasets:[
+          {label:'Sales ($)', data:convTerms.map(([,d])=>d.sales), backgroundColor:'rgba(0,217,126,.75)', borderRadius:4},
+          {label:'Spend ($)', data:convTerms.map(([,d])=>d.spend), backgroundColor:'rgba(108,99,255,.6)',  borderRadius:4}
+        ]},
+      options:{...DEF, plugins:{...DEF.plugins,
+        legend:{display:true,position:'top',labels:{color:'#8892a4',font:{size:10}}},
+        tooltip:{...DEF.plugins.tooltip,callbacks:{label:ctx=>` ${ctx.dataset.label}: $${ctx.parsed.x.toFixed(2)}`}}},
+        scales:{x:{...DEF.scales.x,ticks:{color:'#8892a4',callback:v=>'$'+v}},
+                y:{...DEF.scales.y,ticks:{color:'#8892a4',font:{size:10}}}}}
+    });
+    charts.wastedTerms = new Chart(document.getElementById('wastedTerms'), {
+      type:'bar', indexAxis:'y',
+      data:{labels:wastTerms.map(([t])=>t.substring(0,38)),
+        datasets:[
+          {label:'Wasted Spend ($)', data:wastTerms.map(([,d])=>d.spend),  backgroundColor:'rgba(230,55,87,.75)', borderRadius:4},
+          {label:'Clicks',           data:wastTerms.map(([,d])=>d.clicks), backgroundColor:'rgba(246,201,14,.5)',  borderRadius:4}
+        ]},
+      options:{...DEF, plugins:{...DEF.plugins,
+        legend:{display:true,position:'top',labels:{color:'#8892a4',font:{size:10}}}},
+        scales:{x:{...DEF.scales.x}, y:{...DEF.scales.y,ticks:{color:'#8892a4',font:{size:10}}}}}
+    });
+  }
+
+  // ── ASINs ────────────────────────────────────────────────────────────────
+  if (files.advertised) {
+    document.getElementById('asin-section').style.display = 'block';
+    destroyChart('topAsins'); destroyChart('wastedAsins');
+    charts.topAsins = new Chart(document.getElementById('topAsins'), {
+      type:'bar', indexAxis:'y',
+      data:{labels:convAsins.map(([,d])=>d.sku.substring(0,22)),
+        datasets:[
+          {label:'Sales ($)', data:convAsins.map(([,d])=>d.sales), backgroundColor:'rgba(0,217,126,.75)', borderRadius:4},
+          {label:'Spend ($)', data:convAsins.map(([,d])=>d.spend), backgroundColor:'rgba(108,99,255,.55)', borderRadius:4}
+        ]},
+      options:{...DEF, plugins:{...DEF.plugins,
+        legend:{display:true,position:'top',labels:{color:'#8892a4',font:{size:10}}},
+        tooltip:{...DEF.plugins.tooltip,callbacks:{label:ctx=>` ${ctx.dataset.label}: $${ctx.parsed.x.toFixed(2)}`}}},
+        scales:{x:{...DEF.scales.x,ticks:{color:'#8892a4',callback:v=>'$'+v}},
+                y:{...DEF.scales.y,ticks:{color:'#8892a4',font:{size:10}}}}}
+    });
+    charts.wastedAsins = new Chart(document.getElementById('wastedAsins'), {
+      type:'bar', indexAxis:'y',
+      data:{labels:wastAsins.map(([,d])=>d.sku.substring(0,22)),
+        datasets:[
+          {label:'Wasted Spend ($)', data:wastAsins.map(([,d])=>d.spend),  backgroundColor:'rgba(230,55,87,.75)', borderRadius:4},
+          {label:'Clicks',           data:wastAsins.map(([,d])=>d.clicks), backgroundColor:'rgba(246,201,14,.5)',  borderRadius:4}
+        ]},
+      options:{...DEF, plugins:{...DEF.plugins,
+        legend:{display:true,position:'top',labels:{color:'#8892a4',font:{size:10}}}},
+        scales:{x:{...DEF.scales.x}, y:{...DEF.scales.y,ticks:{color:'#8892a4',font:{size:10}}}}}
+    });
+  }
+
+  // ── DONUTS ────────────────────────────────────────────────────────────────
+  const donutOpts = (labels, data, colors) => ({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      datalabels:{display:true,color:'#fff',font:{weight:'bold',size:10},
+        formatter:(v,ctx)=>{const tot=data.reduce((a,b)=>a+b,0);const p=(v/tot*100).toFixed(0);return p>7?p+'%':''}},
+      legend:{position:'bottom',labels:{color:'#8892a4',font:{size:9},boxWidth:10}},
+      tooltip:{backgroundColor:'#1a1d27',borderColor:'#2d3249',borderWidth:1,
+        titleColor:'#e2e8f0',bodyColor:'#8892a4',
+        callbacks:{label:ctx=>` ${ctx.label}: $${ctx.parsed.toFixed(2)} (${(ctx.parsed/data.reduce((a,b)=>a+b,0)*100).toFixed(1)}%)`}}
+    }
+  });
+
+  const convSp = Math.max(stConvSpend, 0.01);
+  const wastSp = Math.max(totSpend - stConvSpend, 0.01);
+  destroyChart('effDonut');
+  charts.effDonut = new Chart(document.getElementById('effDonut'), {
+    type:'doughnut',
+    data:{labels:['Converting','Wasted'],
+      datasets:[{data:[convSp, wastSp],
+        backgroundColor:['rgba(0,217,126,.8)','rgba(230,55,87,.7)'],
+        borderColor:['#00d97e','#e63757'],borderWidth:2}]},
+    options: donutOpts(['Converting','Wasted'],[convSp,wastSp],null)
+  });
+
+  const bCamps = campaigns.filter(c=>c.spend>0);
+  destroyChart('budgetDonut');
+  charts.budgetDonut = new Chart(document.getElementById('budgetDonut'), {
+    type:'doughnut',
+    data:{labels:bCamps.map(c=>c.name), datasets:[{data:bCamps.map(c=>c.spend), backgroundColor:PALETTE, borderWidth:2}]},
+    options: donutOpts(bCamps.map(c=>c.name), bCamps.map(c=>c.spend), PALETTE)
+  });
+
+  const sCamps = campaigns.filter(c=>c.sales>0);
+  destroyChart('salesDonut');
+  charts.salesDonut = new Chart(document.getElementById('salesDonut'), {
+    type:'doughnut',
+    data:{labels:sCamps.map(c=>c.name), datasets:[{data:sCamps.map(c=>c.sales), backgroundColor:PALETTE, borderWidth:2}]},
+    options: donutOpts(sCamps.map(c=>c.name), sCamps.map(c=>c.sales), PALETTE)
+  });
+
+  // ── ROAS PROGRESS ─────────────────────────────────────────────────────────
+  const maxRoas = Math.max(...campaigns.map(c=>c.roas), 10);
+  document.getElementById('roasProgress').innerHTML = campaigns.map(c => `
+    <div class="prog-row">
+      <div class="prog-label">
+        <span>${c.name}</span>
+        <span style="font-weight:800;color:${c.roas>=4?'#00d97e':c.roas>=2?'#f6c90e':'#e63757'}">${c.roas.toFixed(2)}x</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${Math.min(c.roas/maxRoas*100,100).toFixed(0)}%;background:${c.roas>=4?'#00d97e':c.roas>=2?'#f6c90e':'#e63757'}"></div></div>
+    </div>`).join('');
+
+  // ── ACTION ALERTS ─────────────────────────────────────────────────────────
+  const alerts = [];
+  campaigns.forEach(c => {
+    if (c.roas >= 8 && c.spend < 30)  alerts.push({cls:'ok',    msg:`<strong>✅ Scale Up — ${c.name} (${c.roas.toFixed(1)}x ROAS)</strong>Only $${c.spend.toFixed(0)} spent. Increase daily budget — this campaign converts.`});
+    else if (c.roas >= 4 && c.spend < 50) alerts.push({cls:'ok', msg:`<strong>✅ Healthy — ${c.name} (${c.roas.toFixed(1)}x ROAS)</strong>Performing above target. Consider increasing budget.`});
+    else if (c.roas > 0 && c.roas < 2)    alerts.push({cls:'warn',msg:`<strong>⚠️ Fix Keywords — ${c.name} (${c.roas.toFixed(1)}x ROAS)</strong>Below target. Review search term report for wasted spend.`});
+    else if (c.roas === 0 && c.spend > 5) alerts.push({cls:'danger',msg:`<strong>🚨 Pause — ${c.name}</strong>$${c.spend.toFixed(0)} spent with zero sales. Pause and investigate.`});
+  });
+  if (wastTerms.length > 0) {
+    const topWaste = wastTerms[0];
+    alerts.push({cls:'danger', msg:`<strong>🚨 Top Wasted Term — "${topWaste[0]}"</strong>$${topWaste[1].spend.toFixed(2)} spent, ${topWaste[1].clicks} clicks, $0 sales. Add as negative keyword.`});
+  }
+  if (alerts.length === 0) alerts.push({cls:'ok', msg:'<strong>✅ All campaigns healthy!</strong>ROAS targets met across the board.'});
+  document.getElementById('actionAlerts').innerHTML = alerts.slice(0,6).map(a=>`<div class="alert ${a.cls}">${a.msg}</div>`).join('');
+
+  // ── GEMS ─────────────────────────────────────────────────────────────────
+  if (gems.length > 0) {
+    document.getElementById('gems-section').style.display = 'block';
+    document.getElementById('gemsGrid').innerHTML = gems.slice(0,3).map(g => {
+      if (g.type === 'gem') return `
+        <div class="gem" style="border-color:#00d97e50">
+          <div class="cc-title" style="color:var(--green)">💎 Hidden Gem — ${g.sku.substring(0,20)}</div>
+          <div class="cc-sub">${g.asin}</div>
+          <div style="font-size:2rem;font-weight:800;color:var(--green);margin:12px 0">${g.roas.toFixed(0)}x ROAS</div>
+          <div style="font-size:.78rem;color:var(--muted)"><strong style="color:var(--text)">$${g.spend.toFixed(2)}</strong> spent → <strong style="color:var(--green)">$${g.sales.toFixed(2)}</strong> in sales. Nearly unadvertised — increase bids on this ASIN now.</div>
+        </div>`;
+      if (g.type === 'term') return `
+        <div class="gem" style="border-color:#6c63ff50">
+          <div class="cc-title" style="color:var(--accent)">📈 Top Keyword — "${g.term.substring(0,30)}"</div>
+          <div class="cc-sub">Best converting search term</div>
+          <div style="font-size:2rem;font-weight:800;color:var(--accent);margin:12px 0">${g.roas.toFixed(0)}x ROAS</div>
+          <div style="font-size:.78rem;color:var(--muted)"><strong style="color:var(--text)">$${g.spend.toFixed(2)}</strong> spend → <strong style="color:var(--accent)">$${g.sales.toFixed(2)}</strong> sales. Create a dedicated exact-match campaign for this term.</div>
+        </div>`;
+      if (g.type === 'invisible') return `
+        <div class="gem" style="border-color:#f6c90e50">
+          <div class="cc-title" style="color:var(--yellow)">⚠️ ${g.count} ASINs — Zero Impressions</div>
+          <div class="cc-sub">Invisible products in active campaigns</div>
+          <div style="font-size:2rem;font-weight:800;color:var(--yellow);margin:12px 0">${g.count}</div>
+          <div style="font-size:.78rem;color:var(--muted)">Products in campaigns getting <strong style="color:var(--text)">zero impressions</strong>. Likely bids too low or listing suppressed. Audit targeting bids.</div>
+        </div>`;
+      return '';
+    }).join('');
+  }
+}
+
+// ─── RESET ────────────────────────────────────────────────────────────────────
+function resetUpload() {
+  Object.keys(files).forEach(k => files[k] = null);
+  document.querySelectorAll('.file-item').forEach(el => {
+    el.classList.remove('detected'); el.classList.add('waiting');
+    el.querySelector('.fi-icon').textContent = {campaign:'📊',search_term:'🔍',advertised:'📦',converted:'✅'}[el.dataset.key]||'📄';
+    const names = {campaign:'Campaign Report',search_term:'Search Term Report',advertised:'Advertised Product Report',converted:'Converted Product Report'};
+    const subs  = {campaign:'Contains: Campaign name, Spend, Sales, ROAS, Purchases',search_term:'Contains: Search term, Spend, Sales, Purchases',advertised:'Contains: Advertised product ID, SKU, Spend, Sales',converted:'Contains: Converted product ID, Date range, Sales'};
+    el.querySelector('.fi-name').textContent = names[el.dataset.key]||'';
+    el.querySelector('.fi-type').textContent = subs[el.dataset.key]||'';
+    el.querySelector('.fi-badge').textContent = 'Waiting';
+    el.querySelector('.fi-badge').className = 'fi-badge badge-wait';
+  });
+  document.getElementById('generateBtn').disabled = true;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('dash-screen').style.display = 'none';
+  document.getElementById('upload-screen').style.display = 'flex';
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch {} });
+  document.getElementById('timeline-section').style.display  = 'none';
+  document.getElementById('keyword-section').style.display   = 'none';
+  document.getElementById('asin-section').style.display      = 'none';
+  document.getElementById('gems-section').style.display      = 'none';
+}
+</script>
+</body>
+</html>
